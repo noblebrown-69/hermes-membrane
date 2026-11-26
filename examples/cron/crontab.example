@@ -1,0 +1,6 @@
+# Hermes Membrane: ingest + export every 15 minutes.
+# Adjust the plugin path (hermes plugins list) and folder to taste.
+MEMBRANE_BASE_DIR=$HOME/Shared-Memory
+MEMBRANE_SHARED_BANK=shared-memory
+MEMBRANE_HINDSIGHT_URL=http://127.0.0.1:8888
+*/15 * * * * /usr/bin/env python3 $HOME/.hermes/plugins/membrane/cli.py sync >> $HOME/.membrane-sync.log 2>&1

@@ -1,0 +1,14 @@
+[Unit]
+Description=Hermes Membrane: ingest shared inbox, export read-only digest
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Adjust the path to where the plugin is installed (hermes plugins list shows it).
+ExecStart=/usr/bin/env python3 %h/.hermes/plugins/membrane/cli.py sync
+Environment=MEMBRANE_BASE_DIR=%h/Shared-Memory
+Environment=MEMBRANE_SHARED_BANK=shared-memory
+Environment=MEMBRANE_HINDSIGHT_URL=http://127.0.0.1:8888
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes

@@ -1,0 +1,91 @@
+name: membrane
+version: 0.1.0
+description: >-
+  Hermes Membrane — one shared memory, a membrane in between. A fail-closed
+  bridge between your cloud assistants and your local Hermes agents: cloud
+  assistants drop curated Markdown notes into a synced folder, Membrane gates
+  them (secrets, medical, financial, contact details, private drafts, digest
+  echoes), dedups by SHA-256 and retains them into one shared Hindsight bank
+  that every Hermes agent recalls natively; then it exports a re-filtered,
+  anti-echo-tagged read-only digest back out. Writes only the one shared bank.
+  No model calls. Pure stdlib.
+author: "@noblebrown-69"
+manifest_version: 2
+api_version: 1
+license: MIT
+homepage: https://github.com/noblebrown-69/hermes-membrane
+requires_hermes: ">=0.23.0"
+tags:
+  - memory
+  - hindsight
+  - shared-memory
+  - bridge
+platforms:
+  - linux
+  - macos
+python_dependencies: []
+provides_tools:
+  - membrane_ingest
+  - membrane_export_digest
+  - membrane_status
+  - membrane_check_hindsight
+provides_hooks: []
+provides_commands:
+  - membrane
+config_schema:
+  base_dir:
+    type: str
+    default: "~/Shared-Memory"
+    label: "Shared folder"
+    description: "Synced folder holding inbox/, processed/, rejected/, hermes-digest/ and state/ (Dropbox, iCloud, OneDrive or Syncthing)."
+  shared_bank:
+    type: str
+    default: "shared-memory"
+    label: "Shared Hindsight bank"
+    description: "The only bank Membrane will ever create or write. Give each agent its own bank; recall this one as an additional bank."
+  hindsight_url:
+    type: str
+    default: "http://127.0.0.1:8888"
+    label: "Hindsight API URL"
+    description: "Base URL of your Hindsight server."
+  hindsight_api_key:
+    type: secret
+    env: MEMBRANE_HINDSIGHT_API_KEY
+    label: "Hindsight API key (optional)"
+    description: "Only needed when your Hindsight server requires a bearer token."
+  export_banks:
+    type: list
+    default: []
+    label: "Read-only digest banks"
+    description: "Extra banks to summarise (read-only) in the exported digest. Never written."
+  digest_lookback_days:
+    type: int
+    default: 14
+    label: "Digest lookback (days)"
+  per_bank_limit:
+    type: int
+    default: 12
+    label: "Digest items per bank"
+  digest_max_lines:
+    type: int
+    default: 200
+    label: "Digest line cap"
+  max_file_bytes:
+    type: int
+    default: 262144
+    label: "Max inbox note size (bytes)"
+  source_label:
+    type: str
+    default: "cloud-assistant"
+    label: "Default author label"
+    description: "Used when a note has no author: frontmatter."
+  extra_block_patterns:
+    type: list
+    default: []
+    label: "Extra block patterns"
+    description: "Additional fail-closed rules as name=regex (case-insensitive)."
+  disabled_categories:
+    type: list
+    default: []
+    label: "Disabled optional categories"
+    description: "Optional built-ins you may switch off: medical, financial, pii-contact, job-search, private-draft. echo-loop and secrets always stay on."
