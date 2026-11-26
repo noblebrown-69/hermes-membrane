@@ -10,15 +10,16 @@ from pathlib import Path
 _PLUGIN_DIR = Path(__file__).resolve().parent
 
 if __package__:
-    from . import plugin_tools as _tools
-    from . import cli as _cli
+    from .hermes_membrane import plugin_tools as _tools
+    from .hermes_membrane import cli as _cli
+    from .hermes_membrane import __version__
 else:  # pragma: no cover - loaded as a bare module
     if str(_PLUGIN_DIR) not in sys.path:
         sys.path.insert(0, str(_PLUGIN_DIR))
-    import plugin_tools as _tools  # type: ignore
-    import cli as _cli  # type: ignore
+    from hermes_membrane import plugin_tools as _tools  # type: ignore
+    from hermes_membrane import cli as _cli  # type: ignore
+    from hermes_membrane import __version__  # type: ignore
 
-__version__ = "0.1.0"
 TOOLSET = "membrane"
 EMOJI = "🫧"
 USAGE = "Usage: /membrane [status|check|ingest [--dry-run]|export [--dry-run]|sync [--dry-run]]"

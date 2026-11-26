@@ -16,14 +16,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-try:  # package import inside Hermes / tests
-    from . import scanner as _scanner
-    from .client import HindsightClient, HindsightError, BankIsolationError
-    from .membrane_config import MembraneConfig
-except ImportError:  # standalone script (cli.py run directly)
-    import scanner as _scanner  # type: ignore
-    from client import HindsightClient, HindsightError, BankIsolationError  # type: ignore
-    from membrane_config import MembraneConfig  # type: ignore
+from . import scanner as _scanner
+from .client import HindsightClient, HindsightError, BankIsolationError
+from .config import MembraneConfig
 
 ALLOWED_SUFFIXES = {".md", ".markdown", ".txt", ".json"}
 SUBDIRS = ("inbox", "processed", "rejected", "hermes-digest", "state")
@@ -642,3 +637,59 @@ def check_hindsight(cfg: MembraneConfig, client: HindsightClient, *, hermes_home
     out["problems"] = problems
     out["ok"] = not problems
     return out
+
+
+# ---------------------------------------------------------------------------
+# Dashboard metrics
+# ---------------------------------------------------------------------------
+
+def _reason_category(reason: str) -> str:
+    text = (reason or "").strip()
+    if not text:
+        return "unknown"
+    first = text.splitlines()[0]
+    m = re.match(r"(parse-error|too-large|not-utf8|invalid-sensitivity)", first)
+    return m.group(1) if m else first[:40]
+
+
+def metrics(cfg: MembraneConfig) -> dict[str, Any]:
+    """Read-only folder metrics for the dashboard: rejected breakdown, digest facts, last sync."""
+    base = cfg.base_dir
+    breakdown: dict[str, int] = {}
+    rejected_dir = base / "rejected"
+    if rejected_dir.is_dir() and not rejected_dir.is_symlink():
+        for p in rejected_dir.glob("*.reason.txt"):
+            if p.is_symlink():
+                continue
+            try:
+                cat = _reason_category(p.read_text(encoding="utf-8", errors="replace")[:200])
+            except OSError:
+                cat = "unknown"
+            breakdown[cat] = breakdown.get(cat, 0) + 1
+    digest = base / "hermes-digest" / DIGEST_FILENAME
+    digest_info: dict[str, Any] = {"exists": False}
+    if digest.is_file() and not digest.is_symlink():
+        try:
+            text = digest.read_text(encoding="utf-8", errors="replace")[:512 * 1024]
+        except OSError:
+            text = ""
+        gen = re.search(r"(?m)^generated:\s*(\S+)", text)
+        age_h = (datetime.now().timestamp() - digest.stat().st_mtime) / 3600
+        digest_info = {
+            "exists": True,
+            "lines": len(text.splitlines()),
+            "facts": sum(1 for line in text.splitlines() if line.startswith("- ") and "(no recent" not in line),
+            "generated": gen.group(1) if gen else None,
+            "age_hours": round(age_h, 2),
+            "fresh": age_h <= FRESH_HOURS,
+        }
+    last = read_json(base / "state" / "last_run.json", {})
+    stamps = [v.get("at") for v in (last.values() if isinstance(last, dict) else []) if isinstance(v, dict)]
+    state = read_json(base / "state" / "ingested.json", {"items": {}})
+    shared = len(state.get("items", {})) if isinstance(state, dict) and isinstance(state.get("items"), dict) else 0
+    return {
+        "rejected_by_category": dict(sorted(breakdown.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "digest": digest_info,
+        "last_sync": max((s for s in stamps if s), default=None),
+        "notes_shared_total": shared,
+    }

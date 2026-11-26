@@ -11,3 +11,7 @@
 - Single-bank write isolation, SHA-256 dedup, digest line-hash anti-echo,
   symlink/path-escape refusal, size cap, atomic writes and a run lock.
 - Companion skill for cloud assistants.
+- Dashboard page (`/membrane`): artwork, Hindsight status, shared bank fact
+  count, recall wiring across profiles, folder and rejection metrics, digest
+  freshness, and read-only Refresh / Dry run controls.
+- Illustrated README: banner, architecture diagram, dashboard screenshot.

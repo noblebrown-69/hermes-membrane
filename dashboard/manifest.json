@@ -1,0 +1,14 @@
+{
+  "name": "membrane",
+  "label": "Membrane",
+  "description": "Hermes Membrane — one shared memory, a membrane in between. Live bridge status, recall wiring and sensitivity-gate metrics.",
+  "icon": "Shield",
+  "version": "0.1.0",
+  "tab": {
+    "path": "/membrane",
+    "position": "after:skills"
+  },
+  "entry": "dist/index.js",
+  "css": "dist/style.css",
+  "api": "plugin_api.py"
+}

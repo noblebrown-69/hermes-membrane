@@ -25,50 +25,56 @@ def load_pkg():
 pkg = load_pkg()
 from importlib import import_module  # noqa: E402
 
-scanner = import_module(PKG + ".scanner")
-config = import_module(PKG + ".membrane_config")
-client_mod = import_module(PKG + ".client")
-bridge = import_module(PKG + ".bridge")
-tools = import_module(PKG + ".plugin_tools")
-cli = import_module(PKG + ".cli")
+_LIB = PKG + ".hermes_membrane"
+scanner = import_module(_LIB + ".scanner")
+config = import_module(_LIB + ".config")
+client_mod = import_module(_LIB + ".client")
+bridge = import_module(_LIB + ".bridge")
+tools = import_module(_LIB + ".plugin_tools")
+cli = import_module(_LIB + ".cli")
 
 
-class FakeHindsight(client_mod.HindsightClient):
-    """Real client guards, in-memory transport."""
+def fake_class(cm):
+    class FakeHindsight(cm.HindsightClient):
+        """Real client guards, in-memory transport."""
 
-    def __init__(self, write_bank="shared-memory", read_banks=(), memories=None, banks=None,
-                 fail_retain=False, down=False):
-        super().__init__("http://127.0.0.1:1", write_bank, read_banks=read_banks)
-        self.banks = dict(banks or {})
-        self.memories = dict(memories or {})
-        self.retained = []
-        self.calls = []
-        self.fail_retain = fail_retain
-        self.down = down
+        def __init__(self, write_bank="shared-memory", read_banks=(), memories=None, banks=None,
+                     fail_retain=False, down=False):
+            super().__init__("http://127.0.0.1:1", write_bank, read_banks=read_banks)
+            self.banks = dict(banks or {})
+            self.memories = dict(memories or {})
+            self.retained = []
+            self.calls = []
+            self.fail_retain = fail_retain
+            self.down = down
 
-    def request(self, method, path, body=None, timeout=None):
-        self.calls.append((method, path))
-        if self.down:
-            raise client_mod.HindsightError(f"{method} {path} failed: connection refused")
-        if path == "/health":
-            return 200, {"status": "healthy"}
-        if path == "/version":
-            return 200, {"api_version": "1.3.0"}
-        if path.startswith("/v1/default/banks?"):
-            return 200, {"banks": [{"bank_id": b, "fact_count": n} for b, n in self.banks.items()]}
-        if method == "PUT":
-            bank = path.rsplit("/", 1)[1]
-            self.banks[bank] = 0
-            return 201, {"bank_id": bank}
-        if method == "POST" and path.endswith("/memories"):
-            if self.fail_retain:
-                raise client_mod.HindsightError("POST retain HTTP 500: boom")
-            self.retained.append(body)
-            return 200, {"success": True, "operation_id": body["operation_id"]}
-        if "/memories/list" in path:
-            bank = path.split("/banks/")[1].split("/")[0]
-            return 200, {"items": self.memories.get(bank, [])}
-        raise AssertionError(f"unexpected {method} {path}")
+        def request(self, method, path, body=None, timeout=None):
+            self.calls.append((method, path))
+            if self.down:
+                raise cm.HindsightError(f"{method} {path} failed: connection refused")
+            if path == "/health":
+                return 200, {"status": "healthy"}
+            if path == "/version":
+                return 200, {"api_version": "1.3.0"}
+            if path.startswith("/v1/default/banks?"):
+                return 200, {"banks": [{"bank_id": b, "fact_count": n} for b, n in self.banks.items()]}
+            if method == "PUT":
+                bank = path.rsplit("/", 1)[1]
+                self.banks[bank] = 0
+                return 201, {"bank_id": bank}
+            if method == "POST" and path.endswith("/memories"):
+                if self.fail_retain:
+                    raise cm.HindsightError("POST retain HTTP 500: boom")
+                self.retained.append(body)
+                return 200, {"success": True, "operation_id": body["operation_id"]}
+            if "/memories/list" in path:
+                bank = path.split("/banks/")[1].split("/")[0]
+                return 200, {"items": self.memories.get(bank, [])}
+            raise AssertionError(f"unexpected {method} {path}")
+    return FakeHindsight
+
+
+FakeHindsight = fake_class(client_mod)
 
 
 class TmpCase(unittest.TestCase):

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" font-family="Inter, 'DejaVu Sans', 'Liberation Sans', sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f1d2f"/><stop offset="1" stop-color="#151036"/>
+    </linearGradient>
+    <radialGradient id="mem" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0.55" stop-color="#7fe7f2" stop-opacity="0.04"/>
+      <stop offset="0.9" stop-color="#7fe7f2" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#b59cff" stop-opacity="0.55"/>
+    </radialGradient>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7fe7f2"/>
+    </marker>
+    <marker id="v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b59cff"/>
+    </marker>
+    <style>
+      .box{fill:rgba(16,32,50,.75);stroke:rgba(150,220,240,.35);stroke-width:1.5}
+      .t{fill:#eef6fb;font-size:19px;font-weight:600}
+      .s{fill:#a9bfd0;font-size:14px}
+      .m{fill:#7fe7f2;font-size:13px;font-family:'DejaVu Sans Mono',monospace}
+      .k{fill:#7fe7f2;font-size:12px;letter-spacing:3px}
+      .bad{fill:#f6a8b4;font-size:13px}
+      .flow{stroke:#7fe7f2;stroke-width:2.5;fill:none}
+      .back{stroke:#b59cff;stroke-width:2.5;fill:none;stroke-dasharray:7 6}
+    </style>
+  </defs>
+  <rect width="1200" height="600" fill="url(#bg)"/>
+  <text x="40" y="52" class="k">HERMES MEMBRANE · HOW IT FLOWS</text>
+
+  <!-- cloud assistants -->
+  <rect x="40" y="110" width="250" height="150" rx="16" class="box"/>
+  <text x="62" y="146" class="t">Cloud assistants</text>
+  <text x="62" y="174" class="s">Grok · Claude · Cursor · ChatGPT</text>
+  <text x="62" y="198" class="s">companion skill</text>
+  <text x="62" y="236" class="m">writes inbox/*.md</text>
+
+  <!-- synced folder -->
+  <rect x="40" y="340" width="250" height="210" rx="16" class="box"/>
+  <text x="62" y="376" class="t">Synced folder</text>
+  <text x="62" y="400" class="s">~/Shared-Memory</text>
+  <text x="62" y="432" class="m">inbox/</text>
+  <text x="62" y="456" class="m">processed/</text>
+  <text x="62" y="480" class="m">rejected/ + .reason.txt</text>
+  <text x="62" y="504" class="m">hermes-digest/latest.md</text>
+  <text x="62" y="528" class="m">state/</text>
+
+  <!-- membrane -->
+  <circle cx="560" cy="320" r="165" fill="url(#mem)" stroke="#7fe7f2" stroke-opacity=".7" stroke-width="2"/>
+  <text x="560" y="250" text-anchor="middle" class="t">Membrane</text>
+  <text x="560" y="278" text-anchor="middle" class="s">fail-closed gate · both ways</text>
+  <text x="560" y="314" text-anchor="middle" class="m">secrets · medical · financial</text>
+  <text x="560" y="336" text-anchor="middle" class="m">contact PII · drafts · echo</text>
+  <text x="560" y="372" text-anchor="middle" class="s">SHA-256 dedup · anti-echo</text>
+  <text x="560" y="396" text-anchor="middle" class="s">one writable bank</text>
+  <text x="560" y="128" text-anchor="middle" class="bad">✕ anything risky is rejected with a reason and never retained</text>
+
+  <!-- hindsight bank -->
+  <rect x="860" y="110" width="300" height="150" rx="16" class="box"/>
+  <text x="882" y="146" class="t">Hindsight</text>
+  <text x="882" y="174" class="s">shared bank (the only one written)</text>
+  <text x="882" y="210" class="m">shared-memory</text>
+  <text x="882" y="236" class="s">+ each agent's own bank</text>
+
+  <!-- agents -->
+  <rect x="860" y="340" width="300" height="210" rx="16" class="box"/>
+  <text x="882" y="376" class="t">Hermes agents</text>
+  <text x="882" y="404" class="s">Hindsight Hermes plugin ≥ 2.0.0</text>
+  <text x="882" y="440" class="m">recall_additional_banks:</text>
+  <text x="882" y="462" class="m">  ["shared-memory"]</text>
+  <text x="882" y="500" class="s">write own bank · read shared</text>
+
+  <!-- flows -->
+  <path class="flow" d="M165 262 L165 336" marker-end="url(#a)"/>
+  <text x="176" y="305" class="s">1 · drop note</text>
+  <path class="flow" d="M292 430 C 360 430, 380 360, 398 340" marker-end="url(#a)"/>
+  <text x="300" y="470" class="s">2 · ingest</text>
+  <path class="flow" d="M705 245 C 760 200, 800 185, 856 185" marker-end="url(#a)"/>
+  <text x="740" y="236" class="s">3 · retain</text>
+  <path class="flow" d="M1010 262 L1010 336" marker-end="url(#a)"/>
+  <text x="1020" y="305" class="s">4 · recall</text>
+  <path class="back" d="M858 220 C 780 330, 760 450, 700 440" marker-end="url(#v)"/>
+  <path class="back" d="M420 420 C 380 500, 340 505, 294 505" marker-end="url(#v)"/>
+  <text x="560" y="540" text-anchor="middle" class="s">5 · export re-filtered, anti-echo-tagged digest</text>
+  <path class="back" d="M60 336 L60 262" marker-end="url(#v)"/>
+  <text x="70" y="580" class="s">6 · assistants read latest.md (read-only, never re-ingested)</text>
+</svg>

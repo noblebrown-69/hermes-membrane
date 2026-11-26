@@ -142,10 +142,10 @@ class CliTests(TmpCase):
 
 class RepoHygiene(unittest.TestCase):
     def test_stdlib_only(self):
-        allowed_local = {"scanner", "client", "bridge", "membrane_config", "plugin_tools", "cli"}
-        for py in ROOT.glob("*.py"):
+        allowed_local = {"hermes_membrane"}
+        for py in [*ROOT.glob("*.py"), *(ROOT / "hermes_membrane").glob("*.py")]:
             for m in re.findall(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", py.read_text(), re.M):
-                if m in allowed_local or m in {"__future__", "hermes_constants", "agent"}:
+                if m in allowed_local or m in {"__future__", "hermes_constants", "agent"} or py.parent.name == "dashboard":
                     continue
                 self.assertIn(m, sys.stdlib_module_names, f"{py.name}: {m}")
 

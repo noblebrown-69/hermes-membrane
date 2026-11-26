@@ -7,16 +7,10 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-try:
-    from . import bridge
-    from .client import HindsightClient
-    from .membrane_config import ConfigError, MembraneConfig, load_config
-    from .scanner import ScannerConfigError
-except ImportError:  # standalone
-    import bridge  # type: ignore
-    from client import HindsightClient  # type: ignore
-    from membrane_config import ConfigError, MembraneConfig, load_config  # type: ignore
-    from scanner import ScannerConfigError  # type: ignore
+from . import bridge
+from .client import HindsightClient
+from .config import ConfigError, MembraneConfig, load_config
+from .scanner import ScannerConfigError
 
 API_KEY_ENV = "MEMBRANE_HINDSIGHT_API_KEY"
 

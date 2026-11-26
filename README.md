@@ -1,8 +1,6 @@
 # 🫧 Hermes Membrane
 
-<p align="center">
-  <img src="assets/banner.png" alt="Hermes Membrane — one shared memory, a membrane in between." width="100%">
-</p>
+![Hermes Membrane — one shared memory, a membrane in between.](assets/banner.png)
 
 > **One shared memory. A membrane in between.**
 >
@@ -10,34 +8,53 @@
 >
 > CURATED IN · FILTERED BOTH WAYS · ONE SHARED BANK · NOTHING ECHOES
 
-Your cloud assistant (Grok, Claude, Cursor, ChatGPT, anything that can write
-a file) knows what you decided this morning. Your local Hermes agents don't.
-Membrane fixes that without giving either side the keys to the other.
+## The problem
 
-- **In:** a cloud assistant drops a short Markdown note into a synced folder.
-  Membrane runs a fail-closed sensitivity gate, dedups it by SHA-256 and
-  retains it into **one** shared [Hindsight](https://github.com/vectorize-io/hindsight)
-  bank.
-- **Recall:** every Hermes agent reads that bank natively at recall time
+You make a decision with a cloud assistant in the morning: Grok, Claude,
+Cursor, ChatGPT, whichever you had open. By the afternoon your local Hermes
+agents are still working from yesterday. Copying notes by hand doesn't
+scale, and wiring a cloud assistant straight into your agents' memory is how
+secrets, health details and half-finished drafts leak into places they
+should never be.
+
+## The solution
+
+Membrane puts one small, strict layer between the two worlds: a synced
+folder on one side, one shared [Hindsight](https://github.com/vectorize-io/hindsight)
+bank on the other.
+
+- **In.** A cloud assistant writes a short Markdown note into the synced
+  folder. Membrane runs a fail-closed sensitivity gate, dedups the note by
+  SHA-256 and retains it into **one** shared Hindsight bank.
+- **Recall.** Every Hermes agent reads that bank natively at recall time
   through the Hindsight Hermes plugin's `recall_additional_banks`. Agents keep
   writing only to their own banks.
-- **Out:** Membrane exports a compact, re-filtered, anti-echo-tagged digest
+- **Out.** Membrane exports a compact, re-filtered, anti-echo-tagged digest
   (`hermes-digest/latest.md`) that cloud assistants can read even when the
   local machine is asleep.
 
 No model calls. No dependencies (pure Python stdlib). It can only ever write
 one bank.
 
-```text
-  cloud assistants                 synced folder (~/Shared-Memory)                 local Hermes
- ┌───────────────┐   write note   ┌──────────────────────────────┐   ingest    ┌──────────────────┐
- │ Grok · Claude │ ─────────────▶ │ inbox/                       │ ──gate────▶ │ Hindsight bank    │
- │ Cursor · …    │                │ processed/  rejected/ (+why) │  dedup      │ "shared-memory"   │
- └───────────────┘                │ state/                       │             └────────┬─────────┘
-        ▲                         │ hermes-digest/latest.md ◀────┼── export ◀── re-filter │ recall_additional_banks
-        └──────── read digest ────┴──────────────────────────────┘                       ▼
-                                                                          every Hermes agent (own bank + shared)
-```
+![How Hermes Membrane flows: cloud assistants write notes to a synced folder, Membrane gates them into one shared Hindsight bank that every Hermes agent recalls, and a re-filtered digest flows back out.](assets/architecture.png)
+
+<sub>Text version: cloud assistant → `inbox/` → **Membrane gate** (reject → `rejected/` + reason) → shared Hindsight bank → every Hermes agent via `recall_additional_banks`; shared bank → **Membrane re-filter** → `hermes-digest/latest.md` → cloud assistants (read-only, never re-ingested). Diagram source: [`assets/architecture.svg`](assets/architecture.svg).</sub>
+
+## Dashboard
+
+![The Membrane dashboard page: Hindsight status, shared bank fact count, recall wiring across profiles, folder counts, rejections by rule and digest freshness.](assets/screenshot-dashboard.png)
+
+Open **Membrane** in the Hermes dashboard (`hermes dashboard`) for a live
+view of the bridge:
+
+- **Status:** Hindsight reachability and API version, shared bank fact count,
+  digest freshness and last sync.
+- **Recall wiring:** which profiles recall the shared bank (`✓` / `✕`),
+  any profile writing into it as its own bank, and the exact keys to merge.
+- **Metrics:** inbox / processed / rejected counts, rejections broken down
+  by rule, digest line and fact counts.
+- **Controls:** **Refresh status** and **Dry run** (ingest + export with
+  nothing moved, retained or written). The page has no destructive actions.
 
 ## Install
 
@@ -128,11 +145,23 @@ Switched the nightly backup to 02:00 local and kept 14 daily snapshots.
 | `membrane_status` | Inbox/processed/rejected counts, last runs, shared bank fact count, digest freshness. | nothing |
 | `membrane_check_hindsight` | Server reachability + whether this profile (or `all_profiles`) recalls the shared bank; prints the exact keys to add. | nothing |
 
-Also: `/membrane [status|check|ingest|export|sync] [--dry-run]` in chat, and
-`hermes membrane …` / `python3 cli.py …` on the command line (exit 0 ok,
-1 needs attention, 2 config error).
+### Chat and CLI
 
-## Safety
+| Surface | Commands |
+|---|---|
+| Chat | `/membrane status` · `/membrane check [--all-profiles]` · `/membrane ingest [--dry-run]` · `/membrane export [--dry-run]` · `/membrane sync [--dry-run]` |
+| CLI | `hermes membrane <ingest\|export\|sync\|status\|check> [--dry-run] [--json]` |
+| Timers / cron | `python3 cli.py <command> [--base-dir DIR] [--bank ID] [--hindsight-url URL] [--export-bank ID] [--all-profiles]` |
+
+Exit codes: `0` ok, `1` needs attention (a retain failed, a check found a
+problem), `2` config error.
+
+### Dashboard API
+
+Mounted at `/api/plugins/membrane/` behind dashboard auth: `GET /overview`,
+`POST /dry-run` (writes nothing), `GET /banner`, `GET /health`.
+
+## Security model
 
 Membrane is built to fail closed. A note that cannot be proven safe does not
 cross.
@@ -172,7 +201,9 @@ Hindsight Hermes plugin's `config.json` for the active profile (and, with
 `all_profiles`, each profile under the same Hermes root) and returns only bank
 ids and recall settings, never credentials. The optional Hindsight API key is
 read through Hermes's secret scope (`MEMBRANE_HINDSIGHT_API_KEY`). No model
-calls, no shell, no telemetry, no background process of its own.
+calls, no shell, no telemetry, no background process of its own. The
+dashboard page reads the same data through `/api/plugins/membrane/` and
+offers no destructive actions.
 
 ## Configuration
 
@@ -195,12 +226,26 @@ Every key can also be set with an environment variable (`MEMBRANE_BASE_DIR`,
 `MEMBRANE_SHARED_BANK`, …), which is handy for the systemd/cron examples. CLI
 flags win over both.
 
+## Layout
+
+```text
+plugin.yaml            manifest (tools, settings form)
+__init__.py            register(): tools, /membrane, hermes membrane
+cli.py                 standalone entry point for timers and cron
+hermes_membrane/       stdlib core: scanner, client, bridge, config, tools, cli
+dashboard/             dashboard page (manifest, dist/index.js, dist/style.css, plugin_api.py)
+companion-skill/       SKILL.md for cloud assistants
+examples/              systemd timer + service, crontab, Hermes cron prompt
+assets/                banner, architecture diagram, dashboard screenshot
+tests/                 unittest suite (runs under pytest too)
+```
+
 ## Develop
 
 ```bash
-python3 -m unittest discover -s tests -v     # or: python3 -m pytest
+python3 -m unittest discover -s tests -v     # dashboard route tests need FastAPI (the Hermes venv has it)
 ./scripts/scrub-check.sh                     # no secrets / home paths in tracked files
-hermes plugins validate .
+hermes plugins validate --install-deps .
 ```
 
 ## License
