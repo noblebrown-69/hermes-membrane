@@ -136,6 +136,25 @@ sensitivity: P0
 Switched the nightly backup to 02:00 local and kept 14 daily snapshots.
 ```
 
+### 3. Making it two-way (cloud assistant setup)
+
+Membrane handles both directions **on disk**:
+
+- **In:** `membrane_ingest` takes new notes from `inbox/` and puts them into the shared Hindsight bank.
+- **Out:** `membrane_export_digest` writes Hermes's recent memory to `hermes-digest/latest.md`.
+
+Membrane runs locally, so it can't write into a cloud assistant's own memory.
+For a full round trip, set up the cloud assistant to do its half:
+
+| Direction | What the cloud assistant does |
+|---|---|
+| **Write to Hermes** | Drop curated Markdown notes into `inbox/`, on demand or from a routine. Membrane picks them up on its next ingest run. |
+| **Read from Hermes** | Read `hermes-digest/latest.md` when it needs context. Optionally, a light scheduled routine can read it after Membrane's export and save genuinely new, durable facts to the assistant's own memory. |
+
+Reading on demand is usually enough. Whichever you choose, the digest is
+read-only: never copy `hermes-digest/latest.md`, or lines from it, back into
+`inbox/`. If that happens, Membrane rejects it as `echo-loop`.
+
 ## Tools
 
 | Tool | What it does | Writes |
