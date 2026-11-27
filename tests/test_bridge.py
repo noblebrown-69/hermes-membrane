@@ -69,6 +69,7 @@ class IngestTests(TmpCase):
         self.assertTrue((self.base / "inbox" / "bad.md").exists())
         self.assertFalse((self.base / "state" / "ingested.json").exists())
         self.assertFalse((self.base / "state" / "last_run.json").exists())
+        self.assertFalse((self.base / "state" / ".membrane.lock").exists())
 
     def test_symlink_rejected_target_untouched(self):
         target = self.tmp / "outside.md"
@@ -281,3 +282,56 @@ class CheckTests(TmpCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DryRunIsReadOnly(unittest.TestCase):
+    """Regression: a dry run on a missing base_dir creates nothing at all."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.base = self.tmp / "not-yet" / "Shared-Memory"
+        self.cfg = config.load_config(overrides={"base_dir": str(self.base)}, environ={})
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def assertNothingCreated(self):
+        self.assertIs(self.base.exists(), False)
+        self.assertIs(self.base.parent.exists(), False)
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_ingest_dry_run_on_missing_base_dir(self):
+        res = bridge.ingest(self.cfg, None, dry_run=True)
+        self.assertTrue(res["ok"] and res["dry_run"])
+        self.assertEqual(sum(v for k, v in res["counts"].items()), 0)
+        self.assertNothingCreated()
+
+    def test_export_dry_run_on_missing_base_dir(self):
+        fake = FakeHindsight(memories={"shared-memory": [row("Release 1.3.0 shipped on all agents.")]})
+        res = bridge.export_digest(self.cfg, fake, dry_run=True)
+        self.assertTrue(res["ok"] and res["dry_run"])
+        self.assertIn("membrane-digest", res["preview"])
+        self.assertNothingCreated()
+
+    def test_read_only_helpers_on_missing_base_dir(self):
+        st = bridge.status(self.cfg, None)
+        self.assertFalse(st["folders_exist"])
+        bridge.metrics(self.cfg)
+        bridge.check_hindsight(self.cfg, FakeHindsight(), hermes_home=self.tmp / "no-hermes")
+        self.assertIs(self.base.exists(), False)
+        self.assertFalse((self.tmp / "no-hermes").exists())
+
+    def test_ingest_dry_run_with_partial_layout(self):
+        self.base.mkdir(parents=True)
+        res = bridge.ingest(self.cfg, None, dry_run=True)
+        self.assertTrue(res["ok"])
+        self.assertEqual(list(self.base.iterdir()), [])
+
+    def test_real_ingest_still_creates_layout(self):
+        res = bridge.ingest(self.cfg, FakeHindsight())
+        self.assertTrue(res["ok"])
+        self.assertTrue((self.base / "inbox").is_dir())
+        self.assertTrue((self.base / "state" / "last_run.json").is_file())

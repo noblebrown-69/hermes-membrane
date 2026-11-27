@@ -138,6 +138,17 @@ class DashboardRoutes(DashboardCase):
         self.assertFalse((self.base / "hermes-digest" / "latest.md").exists())
         self.assertFalse(any(m in ("PUT", "POST") for m, _ in self.fake.calls))
 
+    def test_dry_run_and_overview_on_missing_base_dir_create_nothing(self):
+        missing = self.tmp / "fresh" / "Shared-Memory"
+        self.settings["base_dir"] = str(missing)
+        r = self.api.dry_run()
+        self.assertTrue(r["ok"] and r["dry_run"])
+        self.assertIn("membrane-digest", r["export"]["preview"])
+        o = self.api.overview()
+        self.assertFalse(o["folders"]["exist"])
+        self.assertIs(missing.exists(), False)
+        self.assertIs(missing.parent.exists(), False)
+
     def test_dry_run_when_hindsight_down(self):
         self.fake.down = True
         r = self.api.dry_run()
@@ -177,7 +188,7 @@ class DashboardHTTP(DashboardCase):
         self.assertEqual(b.status_code, 200)
         self.assertEqual(b.headers["content-type"], "image/png")
         self.assertEqual(b.content, (ROOT / "assets" / "banner.png").read_bytes())
-        self.assertEqual(self.client.get("/api/plugins/membrane/health").json()["version"], "0.1.0")
+        self.assertEqual(self.client.get("/api/plugins/membrane/health").json()["version"], "0.1.1")
 
     def test_no_write_routes_exposed(self):
         methods = {(sorted(r.methods)[0], r.path) for r in self.api.router.routes}

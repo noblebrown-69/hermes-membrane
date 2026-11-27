@@ -1,5 +1,5 @@
 name: membrane
-version: 0.1.0
+version: 0.1.1
 description: >-
   Hermes Membrane — one shared memory, a membrane in between. A fail-closed
   bridge between your cloud assistants and your local Hermes agents: cloud

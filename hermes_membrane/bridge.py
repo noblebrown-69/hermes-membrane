@@ -43,7 +43,11 @@ def _now() -> datetime:
 # ---------------------------------------------------------------------------
 
 def ensure_layout(cfg: MembraneConfig, create: bool = True) -> dict[str, Path]:
-    """Return the folder map, refusing any subfolder that escapes ``base_dir``."""
+    """Return the folder map, refusing any subfolder that escapes ``base_dir``.
+
+    With ``create=False`` nothing is created; subfolders that do not exist yet
+    are still mapped (and simply read as empty).
+    """
     base = cfg.base_dir
     if create:
         base.mkdir(parents=True, exist_ok=True)
@@ -125,6 +129,8 @@ def safe_inbox_entries(inbox: Path) -> tuple[list[Path], list[tuple[Path, str]],
     Candidates are regular, non-hidden files with an allowed suffix whose real
     path sits directly in the inbox. Symlinks are always unsafe.
     """
+    if inbox.is_symlink() or not inbox.is_dir():
+        return [], [], 0  # nothing to read (e.g. a dry run before the folder exists)
     root = inbox.resolve()
     good: list[Path] = []
     unsafe: list[tuple[Path, str]] = []
@@ -259,11 +265,16 @@ def _line_hashes(text: str) -> set[str]:
 def ingest(cfg: MembraneConfig, client: HindsightClient | None, *, dry_run: bool = False,
            scanner: _scanner.Scanner | None = None) -> dict[str, Any]:
     scanner = scanner or _scanner.build_scanner(cfg.extra_block_patterns, cfg.disabled_categories)
-    dirs = ensure_layout(cfg, create=True)
+    # A dry run is strictly read-only: it never creates folders, the lock file
+    # or state files, even when base_dir does not exist yet.
+    if dry_run and not cfg.base_dir.exists():
+        dirs = {"base": cfg.base_dir, **{name: cfg.base_dir / name for name in SUBDIRS}}
+    else:
+        dirs = ensure_layout(cfg, create=not dry_run)
     counts = {"retained": 0, "duplicate": 0, "rejected": 0, "failed": 0, "would_retain": 0, "ignored": 0}
     events: list[dict[str, Any]] = []
     state_path = dirs["state"] / "ingested.json"
-    with run_lock(dirs["state"]):
+    with (contextlib.nullcontext() if dry_run else run_lock(dirs["state"])):
         state = read_json(state_path, {"items": {}})
         if not isinstance(state, dict) or not isinstance(state.get("items"), dict):
             state = {"items": {}}
@@ -450,6 +461,7 @@ def build_digest(cfg: MembraneConfig, sections: dict[str, list[dict[str, Any]]],
 def export_digest(cfg: MembraneConfig, client: HindsightClient, *, dry_run: bool = False,
                   scanner: _scanner.Scanner | None = None) -> dict[str, Any]:
     scanner = scanner or _scanner.build_scanner(cfg.extra_block_patterns, cfg.disabled_categories)
+    # Dry run: no folders, no lock, no files. The digest is only previewed.
     dirs = ensure_layout(cfg, create=True) if not dry_run else None
     start = (datetime.now(timezone.utc) - timedelta(days=cfg.digest_lookback_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     sections: dict[str, list[dict[str, Any]]] = {}
