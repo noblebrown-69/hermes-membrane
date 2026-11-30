@@ -8,8 +8,12 @@ behind dashboard auth.
 """
 from __future__ import annotations
 
+import hashlib
+import importlib
+import importlib.util
 import sys
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Callable, Dict
 
 from fastapi import APIRouter, HTTPException
@@ -18,12 +22,42 @@ from fastapi.responses import FileResponse
 router = APIRouter()
 
 _ROOT = Path(__file__).resolve().parents[1]
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
 
-from hermes_membrane import __version__, bridge, plugin_tools  # noqa: E402
-from hermes_membrane.config import ConfigError, load_config  # noqa: E402
-from hermes_membrane.scanner import ScannerConfigError  # noqa: E402
+
+def _load_library() -> ModuleType:
+    """Import this install's ``hermes_membrane`` package by path, under a private name.
+
+    The dashboard imports this file on its own, outside the plugin package, so a
+    relative import is not available. Putting the plugin folder on ``sys.path``
+    would let its files shadow Hermes' own top-level modules for the rest of the
+    process, so the package is loaded from its path instead, under a name unique
+    to this install (two profiles' installs never share module state).
+    """
+    pkg_dir = _ROOT / "hermes_membrane"
+    name = "_hermes_membrane_" + hashlib.sha1(str(pkg_dir).encode()).hexdigest()[:12]
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(
+        name, pkg_dir / "__init__.py", submodule_search_locations=[str(pkg_dir)])
+    if spec is None or spec.loader is None:  # pragma: no cover - broken install
+        raise ImportError(f"cannot load {pkg_dir}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    return module
+
+
+_lib = _load_library()
+__version__ = _lib.__version__
+bridge = importlib.import_module(".bridge", _lib.__name__)
+plugin_tools = importlib.import_module(".plugin_tools", _lib.__name__)
+ConfigError = importlib.import_module(".config", _lib.__name__).ConfigError
+load_config = importlib.import_module(".config", _lib.__name__).load_config
+ScannerConfigError = importlib.import_module(".scanner", _lib.__name__).ScannerConfigError
 
 BANNER_PATH = _ROOT / "assets" / "banner.png"
 PLUGIN_ID = "membrane"

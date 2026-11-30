@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.3 — never shadow Hermes modules
+
+- **Bug (found in our own fleet):** the dashboard API put the plugin folder
+  first on `sys.path`, and the folder shipped a top-level `cli.py`. In a
+  long-lived Hermes process every later lazy `import cli` then bound
+  Membrane's file instead of Hermes' own `cli` module, so Desktop
+  `file.attach` failed with "file not found" and other lazy `cli` imports
+  (saving /model, the slash worker, delegate config) broke the same way
+  until restart.
+- No code in the plugin touches `sys.path` any more. The plugin entry uses
+  package-relative imports only; the dashboard API loads this install's
+  `hermes_membrane` package by path under a private, per-install module name.
+- The standalone CLI is now `membrane-cli.py` (the hyphen makes it
+  unimportable) or `python3 -m hermes_membrane` from the plugin folder. The
+  systemd and cron examples are updated; `hermes membrane …` is unchanged.
+- Regression tests load the plugin the way the gateway and the dashboard do,
+  in a fresh interpreter, and assert that `sys.path` is untouched, that
+  `import cli` is Hermes core's, and that no core name (`cli`, `config`,
+  `tools`, `utils`, `dashboard`, `tests`, …) resolves into the plugin. Static
+  checks forbid importable top-level modules and `sys.path` edits.
+
 ## 0.1.2 — catalog review fixes
 
 - The Hindsight client refuses cross-origin redirects. urllib's default

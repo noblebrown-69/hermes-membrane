@@ -107,7 +107,7 @@ cp examples/systemd/membrane-sync.* ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now membrane-sync.timer
 
 # or cron (see examples/cron/crontab.example)
-*/15 * * * * python3 /path/to/hermes-membrane/cli.py sync >> ~/.membrane-sync.log 2>&1
+*/15 * * * * python3 /path/to/hermes-membrane/membrane-cli.py sync >> ~/.membrane-sync.log 2>&1
 ```
 
 Or just ask an agent: *"run membrane_ingest, then membrane_export_digest"*.
@@ -170,7 +170,7 @@ read-only: never copy `hermes-digest/latest.md`, or lines from it, back into
 |---|---|
 | Chat | `/membrane status` · `/membrane check [--all-profiles]` · `/membrane ingest [--dry-run]` · `/membrane export [--dry-run]` · `/membrane sync [--dry-run]` |
 | CLI | `hermes membrane <ingest\|export\|sync\|status\|check> [--dry-run] [--json]` |
-| Timers / cron | `python3 cli.py <command> [--base-dir DIR] [--bank ID] [--hindsight-url URL] [--export-bank ID] [--all-profiles]` |
+| Timers / cron | `python3 membrane-cli.py <command> [--base-dir DIR] [--bank ID] [--hindsight-url URL] [--export-bank ID] [--all-profiles]` |
 
 Exit codes: `0` ok, `1` needs attention (a retain failed, a check found a
 problem), `2` config error.
@@ -254,7 +254,7 @@ several profiles never applies the launch profile's env to the others.
 ```text
 plugin.yaml            manifest (tools, settings form)
 __init__.py            register(): tools, /membrane, hermes membrane
-cli.py                 standalone entry point for timers and cron
+membrane-cli.py        standalone entry point for timers and cron (hyphenated: never importable)
 hermes_membrane/       stdlib core: scanner, client, bridge, config, tools, cli
 dashboard/             dashboard page (manifest, dist/index.js, dist/style.css, plugin_api.py)
 companion-skill/       SKILL.md for cloud assistants

@@ -4,21 +4,13 @@ assistants and local Hermes agents, backed by one shared Hindsight bank.
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 
-_PLUGIN_DIR = Path(__file__).resolve().parent
-
-if __package__:
-    from .hermes_membrane import plugin_tools as _tools
-    from .hermes_membrane import cli as _cli
-    from .hermes_membrane import __version__
-else:  # pragma: no cover - loaded as a bare module
-    if str(_PLUGIN_DIR) not in sys.path:
-        sys.path.insert(0, str(_PLUGIN_DIR))
-    from hermes_membrane import plugin_tools as _tools  # type: ignore
-    from hermes_membrane import cli as _cli  # type: ignore
-    from hermes_membrane import __version__  # type: ignore
+# Package-relative imports only. Hermes loads this folder as a namespaced
+# package; the plugin never edits sys.path, so nothing in it can shadow a
+# Hermes or stdlib module.
+from .hermes_membrane import __version__  # noqa: F401
+from .hermes_membrane import cli as _cli
+from .hermes_membrane import plugin_tools as _tools
 
 TOOLSET = "membrane"
 EMOJI = "🫧"

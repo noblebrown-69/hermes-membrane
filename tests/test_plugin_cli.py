@@ -134,8 +134,16 @@ class CliTests(TmpCase):
 
     def test_runs_as_standalone_script(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith("MEMBRANE_")}
-        r = subprocess.run([sys.executable, str(ROOT / "cli.py"), "ingest", "--dry-run", "--json",
+        r = subprocess.run([sys.executable, str(ROOT / "membrane-cli.py"), "ingest", "--dry-run", "--json",
                             "--base-dir", str(self.base)], capture_output=True, text=True, env=env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(json.loads(r.stdout)["dry_run"])
+
+    def test_runs_as_python_m(self):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("MEMBRANE_")}
+        r = subprocess.run([sys.executable, "-m", "hermes_membrane", "ingest", "--dry-run", "--json",
+                            "--base-dir", str(self.base)], capture_output=True, text=True, env=env,
+                           cwd=str(ROOT), timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(json.loads(r.stdout)["dry_run"])
 

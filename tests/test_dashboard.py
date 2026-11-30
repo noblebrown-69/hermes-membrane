@@ -188,7 +188,7 @@ class DashboardHTTP(DashboardCase):
         self.assertEqual(b.status_code, 200)
         self.assertEqual(b.headers["content-type"], "image/png")
         self.assertEqual(b.content, (ROOT / "assets" / "banner.png").read_bytes())
-        self.assertEqual(self.client.get("/api/plugins/membrane/health").json()["version"], "0.1.2")
+        self.assertEqual(self.client.get("/api/plugins/membrane/health").json()["version"], "0.1.3")
 
     def test_no_write_routes_exposed(self):
         methods = {(sorted(r.methods)[0], r.path) for r in self.api.router.routes}
