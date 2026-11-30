@@ -34,6 +34,16 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaises(config.ConfigError, msg=bad):
                 config.load_config(overrides=bad, environ={})
 
+    def test_profile_settings_beat_env(self):
+        # One gateway, several profiles: the launch env must not override a profile's own settings.
+        env = {"MEMBRANE_SHARED_BANK": "from-env", "MEMBRANE_PER_BANK_LIMIT": "5"}
+        settings = {"shared_bank": "from-profile"}
+        c = config.load_config(getter=settings.get, environ=env)
+        self.assertEqual(c.shared_bank, "from-profile")
+        self.assertEqual(c.per_bank_limit, 5)  # env still fills keys the profile leaves unset
+        c = config.load_config(getter=settings.get, overrides={"shared_bank": "from-flag"}, environ=env)
+        self.assertEqual(c.shared_bank, "from-flag")
+
     def test_shared_bank_dropped_from_read_only_list(self):
         c = config.load_config(overrides={"export_banks": ["shared-memory", "x"]}, environ={})
         self.assertEqual(c.export_banks, ("x",))
@@ -75,6 +85,102 @@ class _Handler(BaseHTTPRequestHandler):
         if "boom" in self.path:
             return self._send(500, {"detail": "boom"})
         self._send(200, {"success": True, "operation_id": body.get("operation_id")})
+
+
+class _Redirector(BaseHTTPRequestHandler):
+    """Answers every GET with a 302 to ``target`` (set per test)."""
+
+    target = ""
+    log = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        _Redirector.log.append((self.path, self.headers.get("Authorization")))
+        self.send_response(302)
+        self.send_header("Location", _Redirector.target + self.path)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+def _serve(handler):
+    srv = HTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+class RedirectTests(unittest.TestCase):
+    """The API key must never follow a redirect to another origin."""
+
+    def setUp(self):
+        _Handler.log.clear()
+        _Redirector.log.clear()
+        self.api = _serve(_Handler)
+        self.redirector = _serve(_Redirector)
+        for srv in (self.api, self.redirector):
+            self.addCleanup(srv.server_close)
+            self.addCleanup(srv.shutdown)
+        self.api_url = f"http://127.0.0.1:{self.api.server_port}"
+        self.redir_url = f"http://127.0.0.1:{self.redirector.server_port}"
+
+    def test_cross_origin_redirect_is_refused_and_key_not_sent(self):
+        _Redirector.target = self.api_url  # same host, different port = different origin
+        c = client_mod.HindsightClient(self.redir_url, "shared-memory", api_key="sekret-key")
+        with self.assertRaises(client_mod.HindsightError) as ctx:
+            c.health()
+        self.assertIn("HTTP 302", str(ctx.exception))
+        self.assertEqual(_Redirector.log, [("/health", "Bearer sekret-key")])
+        self.assertEqual(_Handler.log, [])  # the other origin never saw a request, let alone the key
+
+    def test_cross_host_redirect_is_refused(self):
+        _Redirector.target = f"http://localhost:{self.redirector.server_port}"  # same port, other host
+        c = client_mod.HindsightClient(self.redir_url, "shared-memory", api_key="sekret-key")
+        with self.assertRaises(client_mod.HindsightError):
+            c.health()
+        self.assertEqual(len(_Redirector.log), 1)
+
+    def test_scheme_change_is_refused(self):
+        _Redirector.target = f"https://127.0.0.1:{self.redirector.server_port}"
+        c = client_mod.HindsightClient(self.redir_url, "shared-memory", api_key="sekret-key")
+        with self.assertRaises(client_mod.HindsightError):
+            c.health()
+        self.assertEqual(len(_Redirector.log), 1)
+
+    def test_same_origin_redirect_is_followed(self):
+        class Hop(BaseHTTPRequestHandler):
+            seen = []
+
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                Hop.seen.append((self.path, self.headers.get("Authorization")))
+                if self.path == "/health":
+                    self.send_response(307)
+                    self.send_header("Location", "/health/live")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                raw = b'{"status": "healthy"}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        srv = _serve(Hop)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        c = client_mod.HindsightClient(f"http://127.0.0.1:{srv.server_port}", "shared-memory", api_key="k")
+        self.assertEqual(c.health(), {"status": "healthy"})
+        self.assertEqual(Hop.seen, [("/health", "Bearer k"), ("/health/live", "Bearer k")])
+
+    def test_origin_normalises_default_ports_and_case(self):
+        o = client_mod._origin
+        self.assertEqual(o("http://Example.com/x"), o("http://example.com:80/y"))
+        self.assertEqual(o("https://h/x"), o("https://h:443/"))
+        self.assertNotEqual(o("http://h/x"), o("https://h/x"))
 
 
 class ClientTests(unittest.TestCase):

@@ -1,8 +1,12 @@
 """Settings for Hermes Membrane.
 
-Resolution order (later wins): built-in defaults -> Hermes plugin settings
-(``plugins.entries.membrane.settings`` via ``ctx.get_config``) -> environment
-variables (``MEMBRANE_*``) -> explicit overrides (CLI flags / tool args).
+Resolution order (later wins): built-in defaults -> environment variables
+(``MEMBRANE_*``) -> Hermes plugin settings (``plugins.entries.membrane.settings``
+via ``ctx.get_config``) -> explicit overrides (CLI flags / tool args).
+
+Profile settings beat the environment on purpose: one gateway can serve
+several profiles, and the launch profile's env must not leak into the others.
+The env layer stays as a fallback for systemd / cron runs.
 """
 from __future__ import annotations
 
@@ -144,7 +148,7 @@ def load_config(
     environ: Mapping[str, str] | None = None,
 ) -> MembraneConfig:
     """Build a validated config. ``getter`` is ``ctx.get_config`` inside Hermes."""
-    cfg = MembraneConfig()
+    cfg = apply_overrides(MembraneConfig(), env_values(environ))
     if getter is not None:
         plugin_values = {}
         for key in _KEYS:
@@ -155,7 +159,6 @@ def load_config(
             if val is not None:
                 plugin_values[key] = val
         cfg = apply_overrides(cfg, plugin_values)
-    cfg = apply_overrides(cfg, env_values(environ))
     cfg = apply_overrides(cfg, overrides)
     if cfg.shared_bank in cfg.export_banks:
         cfg = replace(cfg, export_banks=tuple(b for b in cfg.export_banks if b != cfg.shared_bank))

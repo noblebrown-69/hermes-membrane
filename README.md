@@ -219,7 +219,9 @@ allowlisted banks, `/health`, `/version`). `membrane_check_hindsight` reads the
 Hindsight Hermes plugin's `config.json` for the active profile (and, with
 `all_profiles`, each profile under the same Hermes root) and returns only bank
 ids and recall settings, never credentials. The optional Hindsight API key is
-read through Hermes's secret scope (`MEMBRANE_HINDSIGHT_API_KEY`). No model
+read through Hermes's secret scope (`MEMBRANE_HINDSIGHT_API_KEY`) and is only
+ever sent to that origin: a redirect to another scheme, host or port is
+refused, never followed. No model
 calls, no shell, no telemetry, no background process of its own. The
 dashboard page reads the same data through `/api/plugins/membrane/` and
 offers no destructive actions.
@@ -242,8 +244,10 @@ offers no destructive actions.
 | `disabled_categories` | `[]` | Optional categories to switch off |
 
 Every key can also be set with an environment variable (`MEMBRANE_BASE_DIR`,
-`MEMBRANE_SHARED_BANK`, …), which is handy for the systemd/cron examples. CLI
-flags win over both.
+`MEMBRANE_SHARED_BANK`, …), which is handy for the systemd/cron examples.
+Order, later wins: defaults, environment, the profile's plugin settings, CLI
+flags. Profile settings beat the environment so that one gateway serving
+several profiles never applies the launch profile's env to the others.
 
 ## Layout
 

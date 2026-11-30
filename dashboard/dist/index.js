@@ -1,4 +1,4 @@
-/* Hermes Membrane dashboard — plain IIFE, React from the dashboard SDK. v0.1.1
+/* Hermes Membrane dashboard — plain IIFE, React from the dashboard SDK. v0.1.2
    Read-only: overview, dry run (writes nothing), artwork. No remote assets. */
 (function () {
   "use strict";

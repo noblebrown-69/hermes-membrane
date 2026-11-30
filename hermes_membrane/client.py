@@ -41,6 +41,31 @@ def _q(bank: str) -> str:
     return urllib.parse.quote(bank, safe="")
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin(url: str) -> tuple[str, str, int | None]:
+    parts = urllib.parse.urlsplit(url)
+    scheme = parts.scheme.lower()
+    return scheme, (parts.hostname or "").lower(), parts.port or _DEFAULT_PORTS.get(scheme)
+
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only when scheme, host and port all stay the same.
+
+    urllib's default handler follows a redirect to any host and copies every
+    header, ``Authorization`` included, so a redirecting server could collect
+    the Hindsight API key. Returning None here makes urllib raise the 3xx as
+    an HTTPError, which the client reports as a HindsightError.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        if _origin(target) != _origin(req.full_url):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
 class HindsightClient:
     def __init__(
         self,
@@ -57,6 +82,7 @@ class HindsightClient:
         self.read_banks = tuple(dict.fromkeys([write_bank, *[b for b in read_banks if b]]))
         self.timeout = timeout
         self._api_key = api_key or None
+        self._opener = urllib.request.build_opener(_SameOriginRedirectHandler)
 
     # -- transport -----------------------------------------------------------
     def request(self, method: str, path: str, body: Any | None = None,
@@ -71,7 +97,7 @@ class HindsightClient:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=timeout or self.timeout) as resp:  # noqa: S310
+            with self._opener.open(req, timeout=timeout or self.timeout) as resp:  # noqa: S310
                 raw = resp.read()
                 code = resp.getcode()
         except urllib.error.HTTPError as exc:

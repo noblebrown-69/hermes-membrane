@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.2 — catalog review fixes
+
+- The Hindsight client refuses cross-origin redirects. urllib's default
+  handler followed a redirect to any host and kept the `Authorization:
+  Bearer` header, so a redirecting server could collect the API key. The
+  client now uses an opener that follows a redirect only when scheme, host and
+  port match and reports anything else as an error. Tests use two real local
+  HTTP servers.
+- Profile plugin settings now beat `MEMBRANE_*` environment variables (order:
+  defaults, env, profile settings, CLI flags), so in a gateway serving several
+  profiles the launch profile's env no longer applies to every profile. The
+  env layer remains a fallback for the systemd / cron examples.
+
 ## 0.1.1 — dry runs are strictly read-only
 
 - `ingest(dry_run=True)` no longer creates folders, the `.membrane.lock` file
